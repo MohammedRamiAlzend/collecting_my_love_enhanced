@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Collecting My Love — Enhanced</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Poppins:wght@400;600&display=swap');
+
+        :root{
+            --bg-1: #0b0f1a;
+            --bg-2: #1b1f3a;
+            --accent: #ff6fa3;
+            --accent-2: #ffd166;
+            --muted: rgba(255,255,255,0.85);
+        }
+
+        html,body{height:100%;}
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: linear-gradient(180deg, var(--bg-1), var(--bg-2));
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Poppins', sans-serif;
+            touch-action: none;
+            user-select: none;
+            color: var(--muted);
+            -webkit-font-smoothing:antialiased;
+            -moz-osx-font-smoothing:grayscale;
+            background-attachment: fixed;
+            background-size: 200% 200%;
+            animation: bgShift 14s ease-in-out infinite;
+        }
+
+        @keyframes bgShift{
+            0%{background-position:0% 20%}
+            50%{background-position:100% 80%}
+            100%{background-position:0% 20%}
+        }
+
+        canvas {
+            display: block;
+            position: absolute;
+            top: 0; left: 0; z-index: 1;
+        }
+
+        #ui-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 18px;
+            gap: 12px;
+        }
+
+        /* Scoreboard */
+        #score-board{
+            margin-top: 6px;
+            display:flex;
+            align-items:center;
+            gap:12px;
+            background: linear-gradient(90deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));
+            padding:8px 14px;
+            border-radius: 999px;
+            border: 1px solid rgba(255,255,255,0.06);
+            box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+            pointer-events: auto;
+        }
+
+        .heart-icon{
+            width:28px; height:28px; display:inline-block; transform:translateY(1px);
+        }
+
+        #score-text{
+            font-weight:600; font-size:16px; color:var(--muted);
+        }
+
+        #progress-bar{
+            width:180px; height:8px; background:rgba(255,255,255,0.06); border-radius:999px; overflow:hidden;
+            box-shadow: inset 0 -1px 0 rgba(0,0,0,0.3);
+        }
+        #progress-fill{height:100%; width:0%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 600ms cubic-bezier(.2,.9,.2,1);}
+
+        #milestone-text{
+            font-family: 'Poppins', sans-serif;
+            font-size:18px;
+            color:var(--accent-2);
+            text-align:center;
+            opacity:0; transform:translateY(-6px);
+            transition: all 450ms ease;
+            text-shadow: 0 6px 18px rgba(0,0,0,0.6);
+            pointer-events: none;
+            padding:4px 10px; border-radius:8px;
+            background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+            border:1px solid rgba(255,255,255,0.03);
+        }
+
+        .overlay {
+            position: absolute; inset: 0; display:flex; justify-content:center; align-items:center; z-index:20; pointer-events:auto; backdrop-filter: blur(6px);
+            background: linear-gradient(180deg, rgba(3,6,23,0.6), rgba(3,6,23,0.55)); transition: opacity 300ms ease;
+        }
+
+        .card{
+            background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));
+            border: 1px solid rgba(255,255,255,0.06);
+            padding: 36px 36px; border-radius: 16px; color:var(--muted); max-width:88%; text-align:center; box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+            transform-origin:center; animation: floatCard 4s ease-in-out infinite;
+        }
+
+        @keyframes floatCard{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+
+        h1{font-family:'Poppins',sans-serif; font-weight:600; font-size:28px; margin:0 0 12px 0; color:var(--accent);}
+        p{font-size:15px; line-height:1.5; margin:0; color:rgba(255,255,255,0.9)}
+
+        button{margin-top:18px; padding:12px 26px; font-size:15px; background: linear-gradient(90deg,var(--accent),var(--accent-2)); border:none; border-radius:999px; color:#1a1a1a; font-weight:700; cursor:pointer; pointer-events:auto; box-shadow:0 8px 30px rgba(255,111,163,0.12); transition: transform 160ms ease, box-shadow 160ms ease;}
+        button:hover{transform:translateY(-4px); box-shadow:0 18px 40px rgba(255,111,163,0.14)}
+
+        .hidden{display:none !important}
+
+        /* Note modal special styling */
+        #note-modal .card{border-color: rgba(255,209,102,0.25); box-shadow:0 12px 40px rgba(255,209,102,0.06)}
+        #note-text{font-family:'Poppins',sans-serif; font-size:18px; color:#fff; font-weight:600}
+
+        #end-screen .card{max-width:720px}
+        #final-message{font-family:'Poppins',sans-serif; font-size:20px; color:var(--accent); margin:18px 0}
+
+        /* subtle pop when score changes */
+        .pop {
+            animation: popAnim 420ms cubic-bezier(.2,.9,.2,1);
+        }
+        @keyframes popAnim{0%{transform:scale(1)}30%{transform:scale(1.08)}100%{transform:scale(1)}}
+
+        /* small responsive tweaks */
+        @media (max-width:420px){#score-board{padding:7px 10px} #progress-bar{width:120px}}
+
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui-layer">
+        <div id="score-board">
+            <svg class="heart-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+                <path d="M12 20s-7-4.35-9.17-6.14C-0.12 10.02 4.2 4.5 9.5 7.03 12 8.4 12 12 12 12s0-3.6 2.5-4.97C19.8 4.5 24.12 10.02 21.17 13.86 19 15.65 12 20 12 20z" fill="url(#g)" opacity="0.95"></path>
+                <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#ff6fa3"/><stop offset="1" stop-color="#ffd166"/></linearGradient></defs>
+            </svg>
+            <div id="score-text">Hearts: <strong id="score-val">0</strong> / <span id="total-val">30</span></div>
+            <div id="progress-bar" aria-hidden><div id="progress-fill"></div></div>
+        </div>
+        <div id="milestone-text" aria-live="polite"></div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="overlay">
+        <div class="card">
+            <h1>Begin the Journey</h1>
+            <p>Stars whisper secrets each time a heart drifts by. Catch them to gather all the pieces of my affection.</p>
+            <p style="font-size:0.9rem; opacity:0.85; margin-top:8px">(Tap or click to interact — sound is generated procedurally)</p>
+            <button id="start-btn">Start Journey</button>
+        </div>
+    </div>
+
+    <!-- Note Popup -->
+    <div id="note-modal" class="overlay hidden">
+        <div class="card">
+            <h1 style="color:var(--accent-2)">A Little Note</h1>
+            <p id="note-text">You are my universe.</p>
+            <button id="close-note-btn">Close & Continue</button>
+        </div>
+    </div>
+
+    <!-- End Screen -->
+    <div id="end-screen" class="overlay hidden">
+        <div class="card">
+            <h1>My Heart is Yours</h1>
+            <p>You've gathered every glowing fragment. Thank you for walking this little constellation with me.</p>
+            <p id="final-message">I will always carry you close.</p>
+            <button id="restart-btn">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        /* Game Configuration */
+        const TOTAL_HEARTS_TO_WIN = 30;
+        const SPAWN_RATE_MS = 820;
+        const SPECIAL_HEART_CHANCE = 0.15;
+
+        // More polished milestone messages
+        const MESSAGES = {
+            1: "A gentle beginning...",
+            3: "You're already noticed...",
+            5: "Your light lingers in my mind...",
+            8: "A warm flutter...",
+            12: "You make my heart hum...",
+            16: "Echoes of us...",
+            20: "Love grows brighter...",
+            24: "So close, dear heart...",
+            29: "One more to make it whole..."
+        };
+
+        const LOVE_NOTES = [
+            "Your smile is my favorite sunlight.",
+            "Every moment with you feels like a secret melody.",
+            "You turn ordinary days into memories.",
+            "I carry your laugh like a warm lantern.",
+            "In a sky of choices, you're my brightest star.",
+            "You are the softest part of my day.",
+            "With you, even silence feels like home.",
+            "My smallest joys wear your name."
+        ];
+
+        // Audio setup (procedural) - unchanged behavior
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTwinkle(isSpecial = false){
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.connect(g); g.connect(audioCtx.destination);
+            o.type = isSpecial ? 'triangle' : 'sine';
+            const freq = isSpecial ? 360 + Math.random()*260 : 760 + Math.random()*540;
+            o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            g.gain.setValueAtTime(0.01, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.28, audioCtx.currentTime + 0.04);
+            g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (isSpecial ? 1.5 : 0.75));
+            o.start(); o.stop(audioCtx.currentTime + (isSpecial ? 1.5 : 0.75));
+        }
+
+        // Canvas + game state
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let hearts = [], particles = [], stars = [];
+        let score = 0; let isPlaying = false; let lastTime = 0; let spawnTimer = 0, animationFrameId;
+
+        const uiScore = document.getElementById('score-val');
+        const uiTotal = document.getElementById('total-val');
+        const uiMilestone = document.getElementById('milestone-text');
+        const progressFill = document.getElementById('progress-fill');
+
+        const startScreen = document.getElementById('start-screen');
+        const endScreen = document.getElementById('end-screen');
+        const noteModal = document.getElementById('note-modal');
+        const noteText = document.getElementById('note-text');
+
+        function resize(){
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            initStars();
+        }
+        window.addEventListener('resize', resize);
+
+        class Star{constructor(){this.x = Math.random()*width; this.y = Math.random()*height; this.size = Math.random()*2; this.blinkSpeed = 0.01 + Math.random()*0.04; this.alpha = Math.random(); this.direction = Math.random()>0.5?1:-1}
+            update(){this.alpha += this.blinkSpeed*this.direction; if(this.alpha>=1||this.alpha<=0.15) this.direction*=-1}
+            draw(){ctx.fillStyle = `rgba(255,255,255,${this.alpha})`; ctx.beginPath(); ctx.arc(this.x,this.y,this.size,0,Math.PI*2); ctx.fill()}
+        }
+
+        class Heart{
+            constructor(){
+                this.r = 12 + Math.random()*18; this.x = Math.random()*(width - this.r*2)+this.r; this.y = height + this.r; this.speed = 0.8 + Math.random()*2; this.wobble = Math.random()*Math.PI*2; this.wobbleSpeed = 0.03 + Math.random()*0.05; this.isSpecial = Math.random() < SPECIAL_HEART_CHANCE; this.color = this.isSpecial ? '#ffd166' : '#ff6fa3'; this.opacity = 1; this.remove=false;
+            }
+            update(){ this.y -= this.speed; this.wobble += this.wobbleSpeed; this.x += Math.sin(this.wobble)*1.5; if(this.y < -60) this.remove = true }
+            draw(){ ctx.save(); ctx.translate(this.x,this.y); ctx.shadowBlur = 14; ctx.shadowColor = this.color; ctx.fillStyle = this.color; ctx.beginPath(); const s = this.r/20; ctx.scale(s,s); ctx.moveTo(0,0); ctx.bezierCurveTo(-10,-10,-20,5,0,25); ctx.bezierCurveTo(20,5,10,-10,0,0); ctx.fill(); ctx.restore() }
+        }
+
+        class Particle{constructor(x,y,color){this.x=x;this.y=y;this.vx=(Math.random()-0.5)*6;this.vy=(Math.random()-0.5)*6;this.life=1;this.color=color;this.size=Math.random()*3+1}
+            update(){this.x+=this.vx; this.y+=this.vy; this.life-=0.03}
+            draw(){ctx.globalAlpha=this.life; ctx.fillStyle=this.color; ctx.beginPath(); ctx.arc(this.x,this.y,this.size,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1}
+        }
+
+        function initStars(){ stars=[]; const count = Math.max(80, Math.floor(window.innerWidth/8)); for(let i=0;i<count;i++) stars.push(new Star()) }
+        function spawnHeart(){ hearts.push(new Heart()) }
+        function createExplosion(x,y,color){ for(let i=0;i<12;i++) particles.push(new Particle(x,y,color)) }
+
+        function showMilestone(msg){ uiMilestone.innerText = msg; uiMilestone.style.opacity = 1; uiMilestone.style.transform = 'translateY(0)'; setTimeout(()=>{ uiMilestone.style.opacity = 0; uiMilestone.style.transform = 'translateY(-6px)'; }, 3200) }
+
+        function updateScore(){ uiScore.innerText = score; progressFill.style.width = Math.min(100, Math.round((score/TOTAL_HEARTS_TO_WIN)*100)) + '%';
+            // quick pop animation
+            const sb = document.getElementById('score-board'); sb.classList.remove('pop'); void sb.offsetWidth; sb.classList.add('pop');
+            if(MESSAGES[score]) showMilestone(MESSAGES[score]);
+            if(score >= TOTAL_HEARTS_TO_WIN) winGame();
+        }
+
+        function collectHeart(heart,index){ hearts.splice(index,1); createExplosion(heart.x,heart.y,heart.color); playTwinkle(heart.isSpecial);
+            // special hearts show a note, but also count as one
+            score += 1; updateScore();
+            if(heart.isSpecial){ isPlaying = false; noteText.innerText = '"' + LOVE_NOTES[Math.floor(Math.random()*LOVE_NOTES.length)] + '"'; noteModal.classList.remove('hidden'); }
+        }
+
+        function checkClick(e){ if(!isPlaying) return; const rect = canvas.getBoundingClientRect(); let clickX, clickY; if(e.type.startsWith('touch')){ clickX = e.touches[0].clientX - rect.left; clickY = e.touches[0].clientY - rect.top; } else { clickX = e.clientX - rect.left; clickY = e.clientY - rect.top; }
+            for(let i=hearts.length-1;i>=0;i--){ const h = hearts[i]; const dx=clickX-h.x, dy=clickY-h.y; if(Math.sqrt(dx*dx+dy*dy) < h.r + 10){ collectHeart(h,i); break } }
+        }
+
+        function winGame(){ isPlaying = false; setTimeout(()=>{ endScreen.classList.remove('hidden'); }, 800) }
+
+        function gameLoop(timestamp){ if(!lastTime) lastTime = timestamp; const delta = timestamp - lastTime; lastTime = timestamp; ctx.clearRect(0,0,width,height);
+            stars.forEach(s=>{ s.update(); s.draw(); });
+            if(isPlaying){ spawnTimer += delta; if(spawnTimer > SPAWN_RATE_MS){ spawnHeart(); spawnTimer = 0 } }
+            hearts.forEach((h,i)=>{ if(isPlaying) h.update(); h.draw(); if(h.remove) hearts.splice(i,1); });
+            particles.forEach((p,i)=>{ p.update(); p.draw(); if(p.life <= 0) particles.splice(i,1); });
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function startGame(){ score = 0; hearts = []; particles = []; uiScore.innerText = '0'; progressFill.style.width = '0%'; isPlaying = true; spawnTimer = 0; startScreen.classList.add('hidden'); endScreen.classList.add('hidden'); noteModal.classList.add('hidden'); if(audioCtx.state === 'suspended') audioCtx.resume(); }
+
+        // events
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+        document.getElementById('close-note-btn').addEventListener('click', ()=>{ noteModal.classList.add('hidden'); isPlaying = true });
+        canvas.addEventListener('mousedown', checkClick);
+        canvas.addEventListener('touchstart',(e)=>{ e.preventDefault(); checkClick(e); });
+
+        // bootstrap
+        uiTotal.innerText = TOTAL_HEARTS_TO_WIN;
+        resize(); initStars(); requestAnimationFrame(gameLoop);
+
+    </script>
+</body>
+</html>
