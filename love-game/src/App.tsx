@@ -32,6 +32,10 @@ function App() {
 
   const [gameState, setGameState] = useState<GameState>({
     score: 0,
+    totalPoints: 0,
+    combo: 0,
+    maxCombo: 0,
+    comboTimer: 0,
     isPlaying: false,
     hearts: [],
     particles: [],
@@ -40,7 +44,8 @@ function App() {
     currentNote: '',
     showEndScreen: false,
     milestoneMessage: '',
-    showMilestone: false
+    showMilestone: false,
+    showCombo: false
   })
 
   const [canvasSize, setCanvasSize] = useState({ width: window.innerWidth, height: window.innerHeight })
@@ -150,25 +155,36 @@ function App() {
           const newHearts = [...prev.hearts]
           newHearts.splice(i, 1)
           
+          // Update combo
+          const newCombo = Math.min(prev.combo + 1, 10)
+          const comboMultiplier = 1 + (newCombo - 1) * 0.2
+          
           // Create explosion particles
           const newParticles = [
             ...prev.particles,
-            ...Array.from({ length: 12 }, () => 
-              createParticleEntity(heart.x, heart.y, heart.color)
+            ...Array.from({ length: 12 + newCombo * 2 }, () => 
+              createParticleEntity(heart.x, heart.y, heart.color, heart.heartType !== 'normal')
             )
           ]
           
-          // Play sound
-          playTwinkle(heart.isSpecial)
+          // Play sound with combo info
+          playTwinkle(heart.heartType, newCombo)
           
-          // Update score
+          // Update score with combo multiplier
+          const pointsEarned = Math.floor(heart.points * comboMultiplier)
           const newScore = prev.score + 1
+          const newTotalPoints = prev.totalPoints + pointsEarned
           
           let newState: GameState = {
             ...prev,
             hearts: newHearts,
             particles: newParticles,
-            score: newScore
+            score: newScore,
+            totalPoints: newTotalPoints,
+            combo: newCombo,
+            comboTimer: Date.now(),
+            maxCombo: Math.max(prev.maxCombo, newCombo),
+            showCombo: newCombo > 1
           }
 
           // Check for milestone
@@ -184,7 +200,7 @@ function App() {
           }
 
           // Check for special heart note
-          if (heart.isSpecial) {
+          if (heart.heartType === 'special' || heart.heartType === 'golden') {
             const note = LOVE_NOTES[Math.floor(Math.random() * LOVE_NOTES.length)]
             newState = { ...newState, isPlaying: false, showNote: true, currentNote: note }
           }
@@ -287,6 +303,10 @@ function App() {
 
     setGameState({
       score: 0,
+      totalPoints: 0,
+      combo: 0,
+      maxCombo: 0,
+      comboTimer: 0,
       isPlaying: true,
       hearts: [],
       particles: [],
@@ -295,7 +315,8 @@ function App() {
       currentNote: '',
       showEndScreen: false,
       milestoneMessage: '',
-      showMilestone: false
+      showMilestone: false,
+      showCombo: false
     })
     spawnTimerRef.current = 0
   }, [gameState.stars])
@@ -340,6 +361,21 @@ function App() {
           <div id="score-text">Hearts: <strong id="score-val">{gameState.score}</strong> / <span id="total-val">{TOTAL_HEARTS_TO_WIN}</span></div>
           <div id="progress-bar" aria-hidden><div id="progress-fill" style={{ width: `${progress}%` }}></div></div>
         </div>
+        
+        {/* Combo Display */}
+        {gameState.showCombo && (
+          <div 
+            id="combo-display"
+            style={{
+              opacity: gameState.showCombo ? 1 : 0,
+              transform: gameState.showCombo ? 'scale(1)' : 'scale(0.8)'
+            }}
+          >
+            <span id="combo-count">{gameState.combo}x</span>
+            <span id="combo-label">COMBO!</span>
+          </div>
+        )}
+        
         <div 
           id="milestone-text" 
           aria-live="polite"

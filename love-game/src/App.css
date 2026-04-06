@@ -112,6 +112,42 @@ canvas {
     border: 1px solid rgba(255,255,255,0.03);
 }
 
+/* Combo display */
+#combo-display {
+    position: absolute;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%) scale(0.8);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    opacity: 0;
+    transition: all 200ms cubic-bezier(.2,.9,.2,1);
+    pointer-events: none;
+    z-index: 15;
+}
+
+#combo-count {
+    font-family: 'Poppins', sans-serif;
+    font-size: 42px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #ff6fa3, #ffd166, #00d4ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: 0 4px 20px rgba(255,111,163,0.4);
+    line-height: 1;
+}
+
+#combo-label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    color: rgba(255,255,255,0.7);
+    text-transform: uppercase;
+}
+
 .overlay {
     position: absolute;
     inset: 0;
