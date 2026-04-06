@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { HEART_TYPES, type HeartType } from './useGame.types';
 
 // Procedural audio setup
 const createAudioContext = (): AudioContext | null => {
@@ -15,7 +16,7 @@ export const getAudioContext = (): AudioContext | null => {
     return audioCtx;
 };
 
-export const playTwinkle = (isSpecial: boolean = false): void => {
+export const playTwinkle = (heartType: HeartType = 'normal', combo: number = 1): void => {
     const ctx = getAudioContext();
     if (!ctx) return;
     
@@ -29,16 +30,28 @@ export const playTwinkle = (isSpecial: boolean = false): void => {
     oscillator.connect(gainNode);
     gainNode.connect(ctx.destination);
     
-    oscillator.type = isSpecial ? 'triangle' : 'sine';
-    const freq = isSpecial ? 360 + Math.random() * 260 : 760 + Math.random() * 540;
+    // Different sounds for different heart types
+    const baseFreq = {
+        normal: 760,
+        special: 880,
+        golden: 1046,
+        swift: 988,
+        pulsing: 698
+    }[heartType] || 760;
+    
+    // Higher combo = higher pitch variation
+    const freqVariation = Math.random() * 100 * Math.min(combo, 5);
+    const freq = baseFreq + freqVariation;
+    
+    oscillator.type = heartType === 'golden' ? 'square' : heartType === 'special' ? 'triangle' : 'sine';
     
     oscillator.frequency.setValueAtTime(freq, ctx.currentTime);
     gainNode.gain.setValueAtTime(0.01, ctx.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(0.28, ctx.currentTime + 0.04);
-    gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (isSpecial ? 1.5 : 0.75));
+    gainNode.gain.exponentialRampToValueAtTime(0.28 * (1 + Math.min(combo, 5) * 0.1), ctx.currentTime + 0.04);
+    gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.75);
     
     oscillator.start();
-    oscillator.stop(ctx.currentTime + (isSpecial ? 1.5 : 0.75));
+    oscillator.stop(ctx.currentTime + 0.75);
 };
 
 // Entity creation functions
@@ -53,32 +66,49 @@ export const createStar = (width: number, height: number) => ({
 });
 
 export const createHeart = (width: number, height: number, specialChance: number) => {
-    const radius = 12 + Math.random() * 18;
-    const isSpecial = Math.random() < specialChance;
+    const rand = Math.random();
+    let heartType: HeartType = 'normal';
+    
+    // Determine heart type based on probabilities
+    if (rand < specialChance * 0.3) {
+        heartType = 'golden';
+    } else if (rand < specialChance * 0.6) {
+        heartType = 'swift';
+    } else if (rand < specialChance * 0.9) {
+        heartType = 'pulsing';
+    } else if (rand < specialChance) {
+        heartType = 'special';
+    }
+    
+    const config = HEART_TYPES[heartType];
+    const baseRadius = 12 + Math.random() * 18;
     
     return {
         id: Math.random(),
-        x: Math.random() * (width - radius * 2) + radius,
-        y: height + radius,
-        radius,
-        speed: 0.8 + Math.random() * 2,
+        x: Math.random() * (width - baseRadius * 2) + baseRadius,
+        y: height + baseRadius,
+        radius: baseRadius * config.radius,
+        speed: (0.8 + Math.random() * 2) * config.speed,
         wobble: Math.random() * Math.PI * 2,
-        wobbleSpeed: 0.03 + Math.random() * 0.05,
-        isSpecial,
-        color: isSpecial ? '#ffd166' : '#ff6fa3',
-        opacity: 1
+        wobbleSpeed: (0.03 + Math.random() * 0.05) * config.wobbleSpeed,
+        heartType,
+        color: config.color,
+        opacity: 1,
+        points: config.points,
+        glowIntensity: config.glowIntensity,
+        pulsePhase: Math.random() * Math.PI * 2
     };
 };
 
-export const createParticle = (x: number, y: number, color: string) => ({
+export const createParticle = (x: number, y: number, color: string, isSpecial: boolean = false) => ({
     id: Math.random(),
     x,
     y,
-    vx: (Math.random() - 0.5) * 6,
-    vy: (Math.random() - 0.5) * 6,
+    vx: (Math.random() - 0.5) * (isSpecial ? 10 : 6),
+    vy: (Math.random() - 0.5) * (isSpecial ? 10 : 6),
     life: 1,
     color,
-    size: Math.random() * 3 + 1
+    size: Math.random() * (isSpecial ? 5 : 3) + (isSpecial ? 2 : 1)
 });
 
 // Hook for managing the game canvas
@@ -107,6 +137,7 @@ export const useGameCanvas = (
             heart.y -= heart.speed;
             heart.wobble += heart.wobbleSpeed;
             heart.x += Math.sin(heart.wobble) * 1.5;
+            heart.pulsePhase += 0.1;
         }
         if (heart.y < -60) {
             heart.remove = true;
@@ -118,6 +149,7 @@ export const useGameCanvas = (
         particle.x += particle.vx;
         particle.y += particle.vy;
         particle.life -= 0.03;
+        particle.vy += 0.15; // gravity
         return particle;
     }, []);
 
@@ -131,7 +163,14 @@ export const useGameCanvas = (
     const drawHeart = useCallback((ctx: CanvasRenderingContext2D, heart: any) => {
         ctx.save();
         ctx.translate(heart.x, heart.y);
-        ctx.shadowBlur = 14;
+        
+        // Pulsing effect for certain heart types
+        const pulseScale = heart.heartType === 'pulsing' 
+            ? 1 + Math.sin(heart.pulsePhase) * 0.15 
+            : 1 + Math.sin(heart.pulsePhase) * 0.05;
+        ctx.scale(pulseScale, pulseScale);
+        
+        ctx.shadowBlur = heart.glowIntensity;
         ctx.shadowColor = heart.color;
         ctx.fillStyle = heart.color;
         ctx.beginPath();
@@ -170,25 +209,36 @@ export const useGameCanvas = (
                     const newHearts = [...prev.hearts];
                     newHearts.splice(i, 1);
                     
+                    // Update combo
+                    const newCombo = Math.min(prev.combo + 1, 10);
+                    const comboMultiplier = 1 + (newCombo - 1) * 0.2;
+                    
                     // Create explosion particles
                     const newParticles = [
                         ...prev.particles,
-                        ...Array.from({ length: 12 }, () => 
-                            createParticle(heart.x, heart.y, heart.color)
+                        ...Array.from({ length: 12 + newCombo * 2 }, () => 
+                            createParticle(heart.x, heart.y, heart.color, heart.heartType !== 'normal')
                         )
                     ];
                     
-                    // Play sound
-                    playTwinkle(heart.isSpecial);
+                    // Play sound with combo info
+                    playTwinkle(heart.heartType, newCombo);
                     
-                    // Update score
+                    // Update score with combo multiplier
+                    const pointsEarned = Math.floor(heart.points * comboMultiplier);
                     const newScore = prev.score + 1;
+                    const newTotalPoints = prev.totalPoints + pointsEarned;
                     
                     let newState = {
                         ...prev,
                         hearts: newHearts,
                         particles: newParticles,
-                        score: newScore
+                        score: newScore,
+                        totalPoints: newTotalPoints,
+                        combo: newCombo,
+                        comboTimer: Date.now(),
+                        maxCombo: Math.max(prev.maxCombo, newCombo),
+                        showCombo: newCombo > 1
                     };
 
                     // Check for milestone
@@ -197,7 +247,7 @@ export const useGameCanvas = (
                     }
 
                     // Check for special heart note
-                    if (heart.isSpecial) {
+                    if (heart.heartType === 'special' || heart.heartType === 'golden') {
                         const note = (window as any).LOVE_NOTES[Math.floor(Math.random() * (window as any).LOVE_NOTES.length)];
                         newState = { ...newState, isPlaying: false, showNote: true, currentNote: note };
                         onShowNote(note);
@@ -212,7 +262,8 @@ export const useGameCanvas = (
                 }
             }
             
-            return prev;
+            // Reset combo if clicking and missing
+            return { ...prev, combo: 0, showCombo: false };
         });
     }, [setGameState, onMilestone, onShowNote, onWin]);
 
@@ -253,6 +304,11 @@ export const useGameCanvas = (
                 }));
                 spawnTimerRef.current = 0;
             }
+            
+            // Decay combo timer
+            if (gameState.combo > 0 && Date.now() - gameState.comboTimer > (window as any).COMBO_DECAY_MS) {
+                setGameState((prev: any) => ({ ...prev, combo: 0, showCombo: false }));
+            }
         }
 
         // Update and draw hearts
@@ -284,7 +340,7 @@ export const useGameCanvas = (
         });
 
         animationFrameRef.current = requestAnimationFrame(gameLoop);
-    }, [canvasRef, gameState.isPlaying, setGameState, updateStar, drawStar, updateHeart, drawHeart, updateParticle, drawParticle]);
+    }, [canvasRef, gameState.isPlaying, gameState.combo, gameState.comboTimer, setGameState, updateStar, drawStar, updateHeart, drawHeart, updateParticle, drawParticle]);
 
     useEffect(() => {
         animationFrameRef.current = requestAnimationFrame(gameLoop);
